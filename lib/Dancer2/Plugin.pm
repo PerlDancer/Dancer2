@@ -942,8 +942,10 @@ do the following in a test:
 
 =head3 Accessing the parent Dancer app
 
-If the plugin is instantiated within a Dancer app, it'll be
-accessible via the method C<app()>.
+If the plugin is instantiated within a Dancer app, it is accessible via
+the method C<app()>. This returns the L<Dancer2::Core::App> object for
+application-level operations such as adding routes/hooks or accessing app
+state and configuration.
 
     sub BUILD {
         my $plugin = shift;
@@ -951,9 +953,39 @@ accessible via the method C<app()>.
         $plugin->app->add_route( ... );
     }
 
-To use Dancer's DSL in your plugin:
+=head3 Calling DSL keywords from a plugin
 
-    $self->dsl->debug( “Hi! I’m logging from your plugin!” );
+To call Dancer2 DSL keywords from plugin code, use C<dsl()>:
+
+    $self->dsl->debug( "Hi! I'm logging from your plugin!" );
+
+C<app()> and C<dsl()> are intentionally different and are not
+interchangeable:
+
+=over 4
+
+=item *
+
+C<< $plugin->app >> returns the L<Dancer2::Core::App> object. Use it when
+you need app/core methods (for example C<add_route> or C<add_hook>).
+
+=item *
+
+C<< $plugin->dsl >> returns the DSL object. Use it when you need Dancer2
+keywords as you would write them in route/app code (for example C<debug>,
+C<session>, C<vars>/C<var>, C<template>, C<send_error>).
+
+=back
+
+For example, C<< $self->dsl->session(...) >> calls the C<session> DSL
+keyword, while C<< $self->app->session >> exposes the session object/engine
+(not the same read/write convenience interface). Likewise, request variables
+are accessed via C<< $self->dsl->vars >> / C<< $self->dsl->var(...) >>,
+not as C<app> methods.
+
+Note: the DSL keyword C<context> was deprecated in favour of the DSL keyword
+C<app>. That deprecation is unrelated to the plugin methods C<app()> and
+C<dsl()>.
 
 See L<Dancer2::Manual/"DSL KEYWORDS"> for a full list of Dancer2 DSL.
 
