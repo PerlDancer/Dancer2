@@ -4,6 +4,7 @@ package Dancer2::Handler::AutoPage;
 use Moo;
 use Carp 'croak';
 use Dancer2::Core::Types;
+use File::Spec;
 use Path::Tiny ();
 
 with qw<
@@ -51,6 +52,20 @@ sub code {
 
         # remove leading '/', ensuring paths relative to the view
         $page =~ s{^/}{};
+
+        # The page name must not lead out of the views directory. This is
+        # decided on the name itself, before any engine sees it, for the
+        # same reason the layout check below avoids view_pathname: what
+        # that returns is engine-specific. The Tiny engine joins it onto
+        # views without collapsing '..'; Template Toolkit is given the bare
+        # name and, with the ABSOLUTE => 1 Dancer2 sets, loads an absolute
+        # one directly - and a request for '//some/file' is still absolute
+        # after the strip above.
+        if ( !_page_name_is_relative($page) ) {
+            $app->response->has_passed(1);
+            return;
+        }
+
         my $view_path = $template->view_pathname($page);
 
         if ( ! $template->pathname_exists( $view_path ) ) {
@@ -95,6 +110,36 @@ sub code {
         my $ct = $template->process( $page );
         return ( $app->request->method eq 'GET' ) ? $ct : '';
     };
+}
+
+# Is $page a relative name that stays below wherever it is looked up?
+#
+# Refuses an absolute name, one with a volume (Windows 'C:...'), and any
+# '..' component. Components are split the way the platform splits them, so
+# backslash is a separator on Windows but an ordinary character elsewhere,
+# where '..\foo' is just an odd filename inside views.
+#
+# splitpath and splitdir only split - unlike canonpath, they never collapse
+# a '..' away before it can be seen. A bare '..' comes back as the file
+# part rather than a directory, so that is checked too.
+#
+# This is a check on the name, not on the resolved file, so a symlink an
+# application has placed inside views to share templates from elsewhere is
+# still followed - that is the application's choice, and nothing in a
+# request can create one.
+sub _page_name_is_relative {
+    my ($page) = @_;
+
+    return 0 if File::Spec->file_name_is_absolute($page);
+
+    my ( $volume, $dirs, $file ) = File::Spec->splitpath($page);
+
+    # A volume without a root (Windows 'C:foo') is not absolute, but it is
+    # not relative to views either.
+    return 0 if length $volume;
+    return 0 if grep { $_ eq '..' } File::Spec->splitdir($dirs), $file;
+
+    return 1;
 }
 
 # Is $dir the same directory as $ancestor, or inside it?
