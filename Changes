@@ -5,6 +5,9 @@
       templates from outside the views directory when auto_page was
       enabled; see GHSA-qcqm-p986-g8pp (David Precious)
 
+    [ DOCUMENTATION ]
+    * Document plugin ->dsl vs ->app more clearly (David Precious)
+
 2.3.0     2026-10-26 19:55:58-04:00 America/New_York
 
     [ SECURITY ]
