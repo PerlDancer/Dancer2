@@ -1,5 +1,7 @@
 {{$NEXT}}
 
+2.3.1     2026-12-17 16:18:32+00:00 Europe/London
+
     [ SECURITY ]
     * Fix path traversal in Dancer2::Handler::AutoPage, which rendered
       templates from outside the views directory when auto_page was
