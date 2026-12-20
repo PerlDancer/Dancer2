@@ -9,13 +9,23 @@
       already fails.
 
     [ SECURITY ]
-    * None
+    * GH #1868: A request whose body was refused no longer stays attached
+      to the serializer. Under Serializer::Mutable it decided how later
+      requests' bodies, from any client, were read and answered, until a
+      request got through dispatch. (Peter Mottram)
+    * GH #1868: Strip "at <file> line <n>." from bad YAML errors, which
+      reached the client in the 400, as PR #1866 did for JSON.
+      (Peter Mottram)
 
     [ BUG FIXES ]
     * GH #1855, GH #1806: Parse query strings with Plack's parser for both
       params() and query_parameters(), whatever is installed. Base64 '=='
       padding is no longer dropped, and a %00 no longer truncates
       parameter names or values. (Peter Mottram)
+    * GH #1868: Refuse a body Serializer::Mutable cannot parse with a 400
+      again, instead of running the route with no data, as it has done
+      since 2.2.2. A format named in a configured mapping is refused too,
+      which it never was. (Peter Mottram)
 
     [ ENHANCEMENTS ]
     * None
@@ -37,6 +47,9 @@
       have been built, where it used to return undef or an empty list; and
       an empty pair in a query string ("a=1&", "a&&b=1", "&") gives a ''
       key, as form bodies already do. (Peter Mottram)
+    * GH #1820: Serializer::Mutable no longer calls the DSL's serializer
+      helpers, so it works without Dancer2::Core::DSL loaded.
+      (Peter Mottram)
 
 2.3.1     2026-12-17 16:18:32+00:00 Europe/London
 
