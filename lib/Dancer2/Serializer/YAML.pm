@@ -73,7 +73,19 @@ sub deserialize {
     local $YAML::LoadCode    = 0;
     local $YAML::UseCode     = 0;
 
-    YAML::Load(decode('UTF-8', $content));
+    my $data;
+    eval {
+        $data = YAML::Load(decode('UTF-8', $content));
+        1;
+    } or do {
+        my $error = $@ || 'Zombie Error';
+        # The loader ends its error with "at <its own file> line <n>.", on
+        # a line of its own, and the error is sent to the client in a 400:
+        # remove it, as the JSON serializer does, and rethrow.
+        $error =~ s/\s+at \S+ line \d+\.$//;
+        die $error;
+    };
+    return $data;
 }
 
 1;

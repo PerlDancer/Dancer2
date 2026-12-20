@@ -77,6 +77,8 @@ sub refused_ok {
         unlike $error->{message},
           qr/Failed to deserialize content:.*Failed to deserialize content:/s,
           '... prefixed once';
+        unlike $error->{message}, qr/ at \S+ line \d+/,
+          '... without the file and line it was raised at';
     };
 }
 
@@ -111,6 +113,30 @@ subtest 'a body that parses still reaches the route' => sub {
     is $res->code, 200, 'answered 200';
     is_deeply JSON::MaybeXS::decode_json( $res->content ),
       { route_ran => 1 }, 'by the route';
+};
+
+subtest 'the YAML serializer used directly' => sub {
+    {
+        package YamlOnly;
+        use Dancer2;
+        set logger     => 'null';
+        set serializer => 'YAML';
+
+        post '/' => sub { { route_ran => 1 } };
+    }
+
+    my $res = Plack::Test->create( YamlOnly->to_app )->request(
+        POST '/',
+        Content_Type => 'text/x-yaml',
+        Content      => "---\na: [1,\n",
+    );
+
+    is $res->code, 400, 'refuses a malformed body with a 400';
+    my $error = YAML::Load( $res->content );
+    like $error->{message}, qr/\AFailed to deserialize content: YAML Error/,
+      '... with the parser error';
+    unlike $error->{message}, qr/ at \S+ line \d+/,
+      '... without the file and line it was raised at';
 };
 
 subtest 'a refused body is answered in the format it asked for' => sub {
