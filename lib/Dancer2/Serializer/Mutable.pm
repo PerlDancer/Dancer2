@@ -5,22 +5,18 @@ use Moo;
 use Carp 'croak';
 use Encode;
 use Module::Runtime 'require_module';
+use Scalar::Util 'weaken';
 with 'Dancer2::Core::Role::Serializer';
 
 use constant DEFAULT_CONTENT_TYPE => 'application/json';
 
 has '+content_type' => ( default => DEFAULT_CONTENT_TYPE() );
 
-my $serializer = {
-    'YAML'   => {
-        to      => sub { Dancer2::Core::DSL::to_yaml(@_)   },
-        from    => sub { Dancer2::Core::DSL::from_yaml(@_) },
-    },
-    'JSON'   => {
-        to      => sub { Dancer2::Core::DSL::to_json(@_)   },
-        from    => sub { Dancer2::Core::DSL::from_json(@_) },
-    },
-};
+# The serializer for each format, keyed by the name the mapping gives it.
+has _engines => (
+    is      => 'ro',
+    default => sub { {} },
+);
 
 has enable_dumper => (
     is      => 'ro',
@@ -36,11 +32,11 @@ has mapping => (
 
         if ( my $mapping = $self->config->{mapping} ) {
 
-            # initialize non-default serializers
+            # build every configured serializer when the mapping is first
+            # used, so that one that cannot be loaded fails then, not when
+            # a request in that format arrives
             for my $s ( values %$mapping ) {
                 # TODO allow for arguments via the config
-                next if $serializer->{$s};
-
                 if ( $s eq 'Dumper' && !$self->enable_dumper ) {
                     croak
                         "The Dumper serializer is disabled. Set "
@@ -50,7 +46,7 @@ has mapping => (
                         . "installed.";
                 }
 
-                $self->_load_serializer($s);
+                $self->_engine($s);
             }
 
             return $mapping;
@@ -65,24 +61,27 @@ has mapping => (
 
         if ( $self->enable_dumper ) {
             $default_mapping{'text/x-data-dumper'} = 'Dumper';
-            $self->_load_serializer('Dumper');
+            $self->_engine('Dumper');
         }
 
         return \%default_mapping;
     },
 );
 
-sub _load_serializer {
+# The serializer for format $name, built on first use. It reports a failure
+# through this serializer's log_cb, looked up when the failure happens:
+# Dancer2::Core::Request replaces that callback while it deserializes a body,
+# and a call to it is how the request learns that the body did not parse.
+sub _engine {
     my ( $self, $name ) = @_;
 
-    return $serializer->{$name} if $serializer->{$name};
+    return $self->_engines->{$name} ||= do {
+        my $class = "Dancer2::Serializer::$name";
+        require_module($class);
 
-    my $serializer_class = "Dancer2::Serializer::$name";
-    require_module($serializer_class);
-    my $serializer_object = $serializer_class->new;
-    return $serializer->{$name} = {
-        from => sub { shift; $serializer_object->deserialize(@_) },
-        to   => sub { shift; $serializer_object->serialize(@_)   },
+        # Weak, or the engine's callback would keep this serializer alive.
+        weaken( my $weak_self = $self );
+        $class->new( log_cb => sub { $weak_self->log_cb->(@_) } );
     };
 }
 
@@ -93,9 +92,7 @@ sub serialize {
     my $format = $self->_get_content_type('accept');
 
     # Match format with a serializer and return
-    $format and return $serializer->{$format}{'to'}->(
-        $self, $entity
-    );
+    $format and return $self->_engine($format)->serialize($entity);
 
     # If none is found then just return the entity without change
     return $entity;
@@ -105,7 +102,7 @@ sub deserialize {
     my ( $self, $content ) = @_;
 
     my $format = $self->_get_content_type('content_type');
-    $format and return $serializer->{$format}{'from'}->($self, $content);
+    $format and return $self->_engine($format)->deserialize($content);
 
     return $content;
 }
@@ -295,6 +292,9 @@ to JSON if there's no clear preference from the request.
 Deserialize the provided serialized data to a data structure.  The type of
 serialization format depends on the request's content-type. For now, it can
 be one of YAML, JSON.
+
+A failure is reported through C<log_cb>, as the serializer for that format
+reports it, so a request body that does not parse is refused with a 400.
 
 =head2 content_type
 
