@@ -1672,12 +1672,20 @@ sub dispatch {
     if ( ! $request_built_successfully ) {
         my $err = $@;
         Scalar::Util::weaken(my $app = $self);
-        return Dancer2::Core::Error->new(
+        my $response = Dancer2::Core::Error->new(
             app     => $app,
             message => $err,
             status  => 400,    # 400 Bad request (dont send again), rather than 500
             charset => $self->config->{charset},
         )->throw;
+
+        # Building the request attached it to the serializer, which answers
+        # the 400 in the format it asked for. This path skips the cleanup a
+        # dispatched request gets, so clear it here: left attached, it would
+        # decide how Serializer::Mutable reads the next request's body.
+        $_->clear_request for @{ $self->defined_engines };
+
+        return $response;
     }
 
     my $cname = $self->session_engine->cookie_name;

@@ -5,6 +5,7 @@ use Test::More;
 use Plack::Test;
 use HTTP::Request::Common;
 use JSON::MaybeXS ();
+use YAML ();
 
 # A request body the Mutable serializer cannot parse must fail the request
 # with a 400 before any route runs, as it does under the JSON or YAML
@@ -28,7 +29,8 @@ use JSON::MaybeXS ();
     set logger     => 'null';
     set serializer => 'Mutable';
 
-    post '/' => sub { { route_ran => 1 } };
+    post '/'     => sub { { route_ran => 1 } };
+    post '/data' => sub { { data => request->data } };
 }
 
 {
@@ -109,6 +111,66 @@ subtest 'a body that parses still reaches the route' => sub {
     is $res->code, 200, 'answered 200';
     is_deeply JSON::MaybeXS::decode_json( $res->content ),
       { route_ran => 1 }, 'by the route';
+};
+
+subtest 'a refused body is answered in the format it asked for' => sub {
+    my ($app) = grep { $_->name eq 'DefaultMapping' } @{ Dancer2->runner->apps };
+    my $res = Plack::Test->create( DefaultMapping->to_app )->request(
+        POST '/data',
+        Accept       => 'text/x-yaml',
+        Content_Type => 'application/json',
+        Content      => '{"a": 1,',
+    );
+
+    is $res->code, 400, 'refused with a 400';
+    is $res->content_type, 'text/x-yaml', '... in the format it asked for';
+    like YAML::Load( $res->content )->{message},
+      qr/\AFailed to deserialize content: /, '... with the parser error';
+    ok !$app->serializer_engine->has_request,
+      '... and the serializer keeps no request';
+};
+
+# Mutable picks the format from the request attached to it. A request whose
+# body is refused must not stay attached, or the next request's body is read
+# by the refused one's Content-Type.
+subtest 'a refused body does not decide how the next one is read' => sub {
+    my ($app) = grep { $_->name eq 'DefaultMapping' } @{ Dancer2->runner->apps };
+    my $test = Plack::Test->create( DefaultMapping->to_app );
+
+    my @orders = (
+        [ 'application/json', '{"a": 1,',    'text/x-yaml',      "---\na: 2\n" ],
+        [ 'text/x-yaml',      "---\na: [1,\n", 'application/json', '{"a": 2}' ],
+    );
+
+    for my $order (@orders) {
+        my ( $bad_type, $bad_body, $good_type, $good_body ) = @{$order};
+
+        # Start from no attached request, so that what one order leaves
+        # behind cannot decide the next.
+        $app->serializer_engine->clear_request;
+
+        my $refused = $test->request(
+            POST '/data',
+            Accept       => $bad_type,
+            Content_Type => $bad_type,
+            Content      => $bad_body,
+        );
+        is $refused->code, 400, "$bad_type: the malformed body is refused";
+        ok !$app->serializer_engine->has_request,
+          '... and the serializer keeps no request';
+
+        my $res = $test->request(
+            POST '/data',
+            Accept       => 'application/json',
+            Content_Type => $good_type,
+            Content      => $good_body,
+        );
+        is $res->code, 200, "$good_type: the next body is read by its own type";
+        is $res->content_type, 'application/json',
+          '... and answered in the format it asked for';
+        is_deeply JSON::MaybeXS::decode_json( $res->content ),
+          { data => { a => 2 } }, '... with its data';
+    }
 };
 
 done_testing;
