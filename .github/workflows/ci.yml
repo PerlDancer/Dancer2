@@ -14,6 +14,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 # Build and test Dancer on several versions of Perl using an image that already has a lot of modules installed.
 # This will provide a fast feedback if a commit broke anything in the unit-tests.
 # Using 5.32 we also create the tar.gz file and save it as an artifact.
@@ -45,7 +48,7 @@ jobs:
 
     name: Build on Linux with Perl ${{ matrix.perl-version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install dependencies
         run: |
@@ -92,7 +95,7 @@ jobs:
 
       - name: Archive artifacts
         if: ${{ matrix.perl-version == 'latest' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: the-dancer
           path: |
@@ -117,7 +120,7 @@ jobs:
     name: Test Dancer on ${{ matrix.perl-version }}
     steps:
       - name: Download a single artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: the-dancer
 
@@ -151,7 +154,7 @@ jobs:
     name: Test downstream on ${{ matrix.perl-version }}
     steps:
       - name: Download a single artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: the-dancer
 
@@ -193,12 +196,12 @@ jobs:
 
     steps:
       - name: Download a single artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: the-dancer
 
       - name: Set up perl
-        uses: shogo82148/actions-setup-perl@v1
+        uses: shogo82148/actions-setup-perl@5ea674d4659deeadfc66a192e90a239404c012f2 # v1.44.6
         with:
             perl-version: ${{ matrix.perl }}
             distribution: ${{ ( startsWith( matrix.runner, 'windows-' ) && 'strawberry' ) || 'default' }}
