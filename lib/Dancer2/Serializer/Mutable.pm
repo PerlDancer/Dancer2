@@ -46,7 +46,7 @@ has mapping => (
                         . "installed.";
                 }
 
-                $self->_engine($s);
+                $self->_get_or_build_engine($s);
             }
 
             return $mapping;
@@ -61,7 +61,7 @@ has mapping => (
 
         if ( $self->enable_dumper ) {
             $default_mapping{'text/x-data-dumper'} = 'Dumper';
-            $self->_engine('Dumper');
+            $self->_get_or_build_engine('Dumper');
         }
 
         return \%default_mapping;
@@ -72,7 +72,7 @@ has mapping => (
 # through this serializer's log_cb, looked up when the failure happens:
 # Dancer2::Core::Request replaces that callback while it deserializes a body,
 # and a call to it is how the request learns that the body did not parse.
-sub _engine {
+sub _get_or_build_engine {
     my ( $self, $name ) = @_;
 
     return $self->_engines->{$name} ||= do {
@@ -92,7 +92,8 @@ sub serialize {
     my $format = $self->_get_content_type('accept');
 
     # Match format with a serializer and return
-    $format and return $self->_engine($format)->serialize($entity);
+    $format
+      and return $self->_get_or_build_engine($format)->serialize($entity);
 
     # If none is found then just return the entity without change
     return $entity;
@@ -102,7 +103,8 @@ sub deserialize {
     my ( $self, $content ) = @_;
 
     my $format = $self->_get_content_type('content_type');
-    $format and return $self->_engine($format)->deserialize($content);
+    $format
+      and return $self->_get_or_build_engine($format)->deserialize($content);
 
     return $content;
 }
