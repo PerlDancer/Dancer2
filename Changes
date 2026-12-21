@@ -1,5 +1,10 @@
 {{$NEXT}}
 
+    [ MINIMUM PERL VERSION ]
+    * GH #1871: Dancer2 now requires Perl 5.24 or later. Plack requires
+      Test::TCP, whose latest release requires Perl 5.24, so installing
+      Dancer2 on older Perls already fails.
+
 2.3.1     2026-12-17 16:18:32+00:00 Europe/London
 
     [ SECURITY ]
