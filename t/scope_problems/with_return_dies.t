@@ -12,6 +12,16 @@ package MyTestApp;
 use Dancer2;
 use Scalar::Util qw/refaddr/;
 
+# Hold every with_return whose address the test compares. Once a closure
+# is freed, Perl can give its address to a later request's closure, and
+# the isnt() checks below then fail although nothing is wrong. While each
+# closure is held, equal addresses mean the same closure.
+my @held;
+
+# The address of the with_return that /route_with_renderer_error ran with.
+# Its error page does not show the hook's error, so it is recorded here.
+my $route_error_refaddr;
+
 hook before_template_render => sub {
     my $path = request->path;
     my $refadd = refaddr(app->with_return);
@@ -24,7 +34,9 @@ get '/route_with_renderer_error' => sub {
     ## This route first gets called, then template fires the above hook.
     ## This hook errors, causing Dancer2::Core::App, to throw an error
     ## which *also* fires the hook, crashing the server.
+    push @held, app->with_return;
     my $addr = refaddr(app->with_return);
+    $route_error_refaddr = $addr;
     template \$addr;
 };
 
@@ -32,6 +44,7 @@ get '/normal_route' => sub {
     ## This should issue normally
     # my $addr = refaddr(app->with_return);
     # template \$addr;
+    push @held, app->with_return;
     return refaddr(app->with_return);
 };
 
@@ -53,7 +66,8 @@ my $refaddr1 = $res1->decoded_content;
 ## This route should die
 my $res2 = $test->request(GET '/route_with_renderer_error');
 ok(! $res2->is_success, '/route_with_renderer_error errors errors');
-my ($refaddr2) = $res2->decoded_content =~ /Hook error: (\d+)/;
+my $refaddr2 = $route_error_refaddr;
+ok(defined $refaddr2, 'The 2nd request recorded its with_return address');
 
 ## The first route now errors
 ## I can't seem to force with_return to fail in this test, even though I have
