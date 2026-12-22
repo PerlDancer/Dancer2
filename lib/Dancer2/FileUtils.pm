@@ -64,7 +64,8 @@ sub read_glob_content {
 }
 
 sub escape_filename {
-    my $filename = shift or return;
+    my $filename = shift;
+    return unless defined $filename && length $filename;
 
     # based on escaping used in CHI::Driver. Our use-case is one-way,
     # so we allow utf8 chars to be escaped, but NEVER do the inverse
