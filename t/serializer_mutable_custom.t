@@ -158,6 +158,8 @@ test_psgi $app, sub {
     );
 }
 
+# Must run before the SKIP blocks below load Dancer2::Serializer::Dumper;
+# after that, the !$INC{...} check fails even when Mutable refuses the mapping.
 {
     my $mutable = Dancer2::Serializer::Mutable->new(
         config => {
