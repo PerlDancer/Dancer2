@@ -70,7 +70,7 @@ below.
 
 ### Quality Assurance
 
-Dancer2 should be able to install for all Perl versions since 5.14, on
+Dancer2 should be able to install for all Perl versions since 5.24, on
 any platform for which Perl exists. We focus mainly on GNU/Linux (any
 distribution), \*BSD and Windows (native and Cygwin).
 
@@ -126,9 +126,9 @@ Check which Perls are available
 
 It should list the available Perl versions, like this (incomplete) list:
 
-    perl-5.17.1
-    perl-5.16.0
-    perl-5.14.2
+    perl-5.42.0
+    perl-5.40.2
+    perl-5.24.4
     ...
 
 Now run the init command for perlbrew. The init command initializes and controls
@@ -141,7 +141,7 @@ Then install a version inside perlbrew. We recommend you
 give a name to the installation (`--as` option), as well as compiling
 without the tests (`--n` option) to speed it up.
 
-    $ perlbrew install -n perl-5.14.4 --as dancer_development -j 3
+    $ perlbrew install -n perl-5.24.4 --as dancer_development -j 3
 
 Wait a while, and it should be done. Switch to your new Perl with:
 
