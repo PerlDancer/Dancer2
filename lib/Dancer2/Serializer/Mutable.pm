@@ -258,6 +258,18 @@ For example, adding L<Dancer2::Serializer::XML> to the mapping would be:
                     'text/x-json'        : JSON
                     'text/xml'           : XML
 
+A value starting with C<+> is the full class name of the serializer, used as
+given, so it can name a serializer outside the C<Dancer2::Serializer::>
+namespace. Unlike C<set serializer>, the name is not camelized. For example:
+
+    engines:
+        serializer:
+            Mutable:
+                mapping:
+                    'text/x-yaml'        : YAML
+                    'text/x-json'        : JSON
+                    'text/x-awesome'     : '+My::Awesome::Serializer'
+
 =head2 Dumper
 
 The Dumper serializer is B<not> available by default, as it deserializes
@@ -287,7 +299,9 @@ C<text/x-data-dumper> to the default mapping:
                 enable_dumper: 1
 
 Attempting to use the Dumper serializer without setting C<enable_dumper>
-to a true value will cause a fatal error.
+to a true value will cause a fatal error. The check applies however the
+mapping names the Dumper serializer, either C<Dumper> or
+C<+Dancer2::Serializer::Dumper>.
 
 =head2 INTERNAL METHODS
 
