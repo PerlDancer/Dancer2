@@ -37,7 +37,10 @@ has mapping => (
             # a request in that format arrives
             for my $s ( values %$mapping ) {
                 # TODO allow for arguments via the config
-                if ( $s eq 'Dumper' && !$self->enable_dumper ) {
+                if ( $self->_serializer_class($s) eq
+                    'Dancer2::Serializer::Dumper'
+                    && !$self->enable_dumper )
+                {
                     croak
                         "The Dumper serializer is disabled. Set "
                         . "engines.serializer.Mutable.enable_dumper to a "
@@ -76,13 +79,21 @@ sub _get_or_build_engine {
     my ( $self, $name ) = @_;
 
     return $self->_engines->{$name} ||= do {
-        my $class = "Dancer2::Serializer::$name";
+        my $class = $self->_serializer_class($name);
         require_module($class);
 
         # Weak, or the engine's callback would keep this serializer alive.
         weaken( my $weak_self = $self );
         $class->new( log_cb => sub { $weak_self->log_cb->(@_) } );
     };
+}
+
+# The class a mapping value names: a leading + gives the full class name,
+# anything else is under Dancer2::Serializer::.
+sub _serializer_class {
+    my ( $self, $name ) = @_;
+
+    return $name =~ /\A\+(.+)\z/s ? $1 : "Dancer2::Serializer::$name";
 }
 
 sub serialize {

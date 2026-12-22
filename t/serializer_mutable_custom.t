@@ -8,7 +8,7 @@ mappings
 use strict;
 use warnings;
 
-use Test::More tests => 6;
+use Test::More tests => 12;
 use Dancer2::Serializer::Mutable;
 use Plack::Test;
 use HTTP::Request::Common;
@@ -32,6 +32,26 @@ use Test::Fatal;
 }
 
 {
+    package My::Awesome::Serializer;
+
+    use Moo;
+    with 'Dancer2::Core::Role::Serializer';
+
+    has '+content_type' => ( default => 'text/x-awesome' );
+
+    # bar=baz <-> { bar => 'baz' }
+    sub serialize {
+        my ( $self, $entity ) = @_;
+        return join ',', map "$_=$entity->{$_}", sort keys %$entity;
+    }
+
+    sub deserialize {
+        my ( $self, $content ) = @_;
+        return +{ map { split /=/, $_, 2 } split /,/, $content };
+    }
+}
+
+{
     package MyApp;
     use Dancer2;
 
@@ -41,6 +61,7 @@ use Test::Fatal;
             'text/x-json'        => 'JSON',
             'application/json'   => 'JSON',
             'text/other'         => 'Other',
+            'text/x-awesome'     => '+My::Awesome::Serializer',
         } } } };
     }
 
@@ -73,6 +94,11 @@ test_psgi $app, sub {
                 types       => [ qw(text/other) ],
                 value       => '{thing}',
                 last_val    => "{thing}",
+            },
+        awesome => {
+                types       => [ qw(text/x-awesome) ],
+                value       => 'bar=baz',
+                last_val    => 'bar=baz',
             },
         json    => {
                 types       => [ qw(text/x-json application/json) ],
@@ -132,6 +158,40 @@ test_psgi $app, sub {
     );
 }
 
+{
+    my $mutable = Dancer2::Serializer::Mutable->new(
+        config => {
+            mapping => {
+                'text/x-data-dumper' => '+Dancer2::Serializer::Dumper',
+            },
+        },
+    );
+
+    like(
+        exception { $mutable->mapping },
+        qr/enable_dumper/,
+        'Mapping +Dancer2::Serializer::Dumper without enable_dumper croaks',
+    );
+    ok(
+        !$INC{'Dancer2/Serializer/Dumper.pm'},
+        '... before the Dumper serializer is loaded',
+    );
+}
+
+{
+    my $mutable = Dancer2::Serializer::Mutable->new(
+        config => {
+            mapping => { 'text/x-missing' => '+My::Missing::Serializer' },
+        },
+    );
+
+    like(
+        exception { $mutable->mapping },
+        qr{My/Missing/Serializer\.pm},
+        'Mapping a missing + class croaks',
+    );
+}
+
 SKIP: {
     eval { require Dancer2::Serializer::Dumper; 1 }
         or skip 'Dancer2::Serializer::Dumper is not installed', 1;
@@ -143,5 +203,30 @@ SKIP: {
         $mapping->{'text/x-data-dumper'},
         'Dumper',
         'enable_dumper adds text/x-data-dumper to the default mapping',
+    );
+}
+
+SKIP: {
+    eval { require Dancer2::Serializer::Dumper; 1 }
+        or skip 'Dancer2::Serializer::Dumper is not installed', 2;
+
+    my $mutable = Dancer2::Serializer::Mutable->new(
+        enable_dumper => 1,
+        config        => {
+            mapping => {
+                'text/x-data-dumper' => '+Dancer2::Serializer::Dumper',
+            },
+        },
+    );
+
+    is(
+        exception { $mutable->mapping },
+        undef,
+        'Mapping +Dancer2::Serializer::Dumper with enable_dumper is allowed',
+    );
+    isa_ok(
+        $mutable->_engines->{'+Dancer2::Serializer::Dumper'},
+        'Dancer2::Serializer::Dumper',
+        'The + mapping value',
     );
 }
