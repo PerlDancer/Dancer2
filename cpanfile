@@ -117,7 +117,6 @@ author_requires 'Test::Pod';
 author_requires 'AnyEvent';
 author_requires 'CBOR::XS';
 author_requires 'Class::Method::Modifiers';
-author_requires 'Dancer2::Serializer::Dumper';
 author_requires 'Dist::Zilla::Plugin::Test::UnusedVars';
 author_requires 'Perl::Tidy';
 author_requires 'Test::Memory::Cycle';
