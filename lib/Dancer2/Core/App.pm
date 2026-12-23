@@ -1198,9 +1198,12 @@ sub send_file {
             : Path::Tiny::path( $dir, $path )
         )->realpath;
 
-        # We need to check whether they are trying to access
-        # a directory outside their scope
-        $err_response->(403) if !$dir->realpath->subsumes($file_path);
+        # Refuse a path outside the public directory. With system_path any
+        # path is allowed, so there is nothing to check; checking against
+        # the root directory would refuse a file on another drive on
+        # Windows, where the root is that of the current drive.
+        $err_response->(403)
+          if !$options{system_path} && !$dir->realpath->subsumes($file_path);
 
         # other error checks
         $err_response->(404) if !$file_path->exists;

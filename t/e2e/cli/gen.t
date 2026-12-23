@@ -384,11 +384,11 @@ subtest '-g creates a git repository with an initial commit (fixed)' => sub {
 
     my $git_dir = $gitapp->child('.git')->stringify;
     my ( $log, undef, $log_status ) = capture {
-        system( 'git', '--git-dir', $git_dir, 'log', '--oneline' );
+        system( 'git', '--git-dir', $git_dir, 'log', '--format=%s' );
     };
     is( $log_status, 0, 'the repository has at least one commit' );
-    like( $log, qr/Initial commit of Git::App by Dancer2/,
-        'and it is the generator\'s initial commit' );
+    is( $log, "Initial commit of Git::App by Dancer2\n",
+        'and it is the generator\'s initial commit, with no stray quotes' );
 
     my ( $tracked, undef, $ls_status ) = capture {
         system( 'git', '--git-dir', $git_dir, '--work-tree', $gitapp->stringify,

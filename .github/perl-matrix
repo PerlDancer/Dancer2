@@ -1,0 +1,241 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+
+use Getopt::Long qw(GetOptionsFromArray);
+use HTTP::Tiny;
+use JSON::PP ();
+use POSIX qw(strftime);
+
+# Works out which Perl versions CI tests Dancer2 on: every stable Perl
+# from the minimum in cpanfile up to the newest one that has a perl-tester
+# image. perl-tester images come out after the plain perl images they are
+# built from, so a Perl with a perl-tester image has both.
+#
+#   perl-matrix minimum CPANFILE
+#   perl-matrix versions --minimum 5.N --file F [--hub URL]
+#                        [--max-wait SECS] [--fallback-key KEY]
+#   perl-matrix matrix --minimum 5.N --file F
+#
+# Each subcommand prints key=value lines and, when GITHUB_OUTPUT is set,
+# appends the same lines to that file once it has succeeded. On failure it
+# exits non-zero and writes nothing there.
+
+my $DEFAULT_HUB      = 'https://hub.docker.com';
+my $DEFAULT_MAX_WAIT = 60;
+my $MAX_RETRIES      = 3;
+
+my %commands = (
+    minimum  => \&cmd_minimum,
+    versions => \&cmd_versions,
+    matrix   => \&cmd_matrix,
+);
+
+my ( $command, @args ) = @ARGV;
+my $run = $commands{ $command // '' }
+  or die "usage: perl-matrix minimum|versions|matrix ...\n";
+$run->(@args);
+exit 0;
+
+sub cmd_minimum {
+    my ($cpanfile) = @_;
+    die "usage: perl-matrix minimum CPANFILE\n" unless defined $cpanfile;
+
+    open my $fh, '<', $cpanfile or die "$cpanfile: $!\n";
+    my $text = do { local $/; <$fh> };
+    close $fh;
+
+    $text =~ /^\s*requires\s+['"]perl['"]\s*(?:,|=>)\s*['"]?(5\.\d+)['"]?\s*;/m
+      or die "$cpanfile: no \"requires 'perl', ...;\" line\n";
+
+    # 5.024000 is Perl 5.24: the first three digits after the point.
+    my ($fraction) = $1 =~ /\.(\d+)/;
+    $fraction .= '0' x ( 6 - length $fraction ) if length $fraction < 6;
+    my $minor = substr( $fraction, 0, 3 ) + 0;
+
+    emit( "minimum=5.$minor", 'date=' . strftime( '%Y-%m-%d', gmtime ) );
+}
+
+sub cmd_versions {
+    my ( $minimum, $file, $max_wait, $fallback_key );
+    my $hub = $DEFAULT_HUB;
+    $max_wait = $DEFAULT_MAX_WAIT;
+    GetOptionsFromArray(
+        \@_,
+        'minimum=s'      => \$minimum,
+        'file=s'         => \$file,
+        'hub=s'          => \$hub,
+        'max-wait=i'     => \$max_wait,
+        'fallback-key=s' => \$fallback_key,
+    ) or die "bad options\n";
+    $minimum = minimum_minor($minimum);
+    die "--file is required\n" unless defined $file;
+
+    my @versions = eval { hub_versions( $hub, $minimum, $max_wait ) };
+    if ( my $reason = $@ ) {
+        chomp $reason;
+        if ( defined $fallback_key && -s $file ) {
+            print "::warning::Docker Hub unavailable ($reason); using "
+              . "the cached Perl list from $fallback_key\n";
+            emit('fresh=false');
+            return;
+        }
+        die "Docker Hub: $reason\n";
+    }
+
+    # The file is written only now that the whole list is known.
+    open my $fh, '>', $file or die "$file: $!\n";
+    print {$fh} map {"$_\n"} @versions;
+    close $fh or die "$file: $!\n";
+    emit('fresh=true');
+}
+
+sub cmd_matrix {
+    my ( $minimum, $file );
+    GetOptionsFromArray(
+        \@_,
+        'minimum=s' => \$minimum,
+        'file=s'    => \$file,
+    ) or die "bad options\n";
+    $minimum = minimum_minor($minimum);
+    die "--file is required\n" unless defined $file;
+
+    open my $fh, '<', $file or die "$file: $!\n";
+    my @lines = <$fh>;
+    close $fh;
+    die "$file is empty\n" unless @lines;
+
+    my @versions;
+    my $previous = -1;
+    for my $line (@lines) {
+        chomp $line;
+
+        # Stable Perls have an even minor version.
+        $line =~ /\A5\.([0-9]+)\z/
+          or die "bad version line '$line' in $file\n";
+        my $minor = $1;
+        die "bad version '$line': odd minor version\n" if $minor % 2;
+        die "version '$line' is below the minimum 5.$minimum\n"
+          if $minor < $minimum;
+        die "version '$line' is repeated or out of order\n"
+          if $minor <= $previous;
+        $previous = $minor;
+        push @versions, $line;
+    }
+
+    # The matrices list only version numbers, so GitHub names each job
+    # "Test on Perl (5.24)" and so on. The jobs work out their images:
+    # perl-tester's tag is the version, and images maps each clean Perl to
+    # its plain perl image.
+    #
+    # tester: every stable Perl, on perl-tester images.
+    # clean: the minimum, the newest and devel, on plain perl images.
+    my @tester = @versions;
+    my @clean  = @versions > 1 ? @versions[ 0, -1 ] : @versions;
+
+    # perl:5.24 is Debian stretch (glibc 2.24), which the node-based
+    # actions cannot run on, so use buster for it.
+    my %images = map {
+        my ($minor) = /\A5\.([0-9]+)\z/;
+        ( $_ => $minor < 26 ? "perl:$_-buster" : "perl:$_" )
+    } @clean;
+    push @clean, 'devel';
+    $images{devel} = 'perl:devel';
+
+    my $json = JSON::PP->new->canonical;
+    emit(
+        'tester=' . $json->encode( \@tester ),
+        'clean=' . $json->encode( \@clean ),
+        'images=' . $json->encode( \%images ),
+        "newest=$versions[-1]",
+    );
+}
+
+sub emit {
+    my @lines = @_;
+    print map {"$_\n"} @lines;
+    if ( defined $ENV{GITHUB_OUTPUT} && length $ENV{GITHUB_OUTPUT} ) {
+        open my $fh, '>>', $ENV{GITHUB_OUTPUT}
+          or die "$ENV{GITHUB_OUTPUT}: $!\n";
+        print {$fh} map {"$_\n"} @lines;
+        close $fh or die "$ENV{GITHUB_OUTPUT}: $!\n";
+    }
+}
+
+# Asks Docker Hub for 5.N, 5.N+2, ... until a tag is missing. Dies with a
+# short reason on anything but 200 and 404, so the caller never gets a
+# partial list.
+sub hub_versions {
+    my ( $hub, $minimum, $max_wait ) = @_;
+    my $http = HTTP::Tiny->new( timeout => 30 );
+
+    # HTTP::Tiny needs modules that are not core to do https; say so
+    # up front rather than failing on every request.
+    if ( $hub =~ m{\Ahttps://}i ) {
+        my ( $can, $why ) = $http->can_ssl;
+        if ( !$can ) {
+            $why =~ s/\n+\z//;
+            $why =~ s/\n/; /g;
+            die "cannot use https: $why\n";
+        }
+    }
+    my @found;
+    for ( my $minor = $minimum ; ; $minor += 2 ) {
+        my $url = "$hub/v2/repositories/perldocker/perl-tester/tags/5.$minor";
+        my $res = hub_get( $http, $url, $max_wait );
+        if ( $res->{status} == 200 ) {
+            push @found, "5.$minor";
+        }
+        elsif ( $res->{status} == 404 ) {
+            last;
+        }
+        else {
+            my $reason = "HTTP $res->{status} for 5.$minor";
+
+            # On 599 HTTP::Tiny puts its own error text in the content.
+            if ( $res->{status} == 599 ) {
+                my ($first) = split /\n/, $res->{content} // '';
+                $reason .= ": $first" if defined $first && length $first;
+            }
+            die "$reason\n";
+        }
+    }
+    die "no perl-tester image found for Perl 5.$minimum\n" unless @found;
+    return @found;
+}
+
+sub hub_get {
+    my ( $http, $url, $max_wait ) = @_;
+    my $res;
+    for my $attempt ( 0 .. $MAX_RETRIES ) {
+        $res = $http->get($url);
+        return $res unless $res->{status} == 429;
+        last if $attempt == $MAX_RETRIES;
+        sleep retry_delay( $res->{headers}, $max_wait );
+    }
+    return $res;
+}
+
+# Seconds to wait before retrying a 429: what the server asked for, at most
+# $max_wait.
+sub retry_delay {
+    my ( $headers, $max_wait ) = @_;
+    my $wait = $max_wait;
+    my $after = $headers->{'retry-after'};
+    my $reset = $headers->{'x-ratelimit-reset'};
+    if ( defined $after && $after =~ /\A\d+\z/ ) {
+        $wait = $after;
+    }
+    elsif ( defined $reset && $reset =~ /\A\d+\z/ ) {
+        $wait = $reset - time;
+        $wait = 0 if $wait < 0;
+    }
+    return $wait < $max_wait ? $wait : $max_wait;
+}
+
+sub minimum_minor {
+    my ($minimum) = @_;
+    defined $minimum && $minimum =~ /\A5\.([0-9]+)\z/
+      or die "--minimum must look like 5.24\n";
+    return $1 + 0;
+}

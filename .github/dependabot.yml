@@ -1,0 +1,26 @@
+# Keeps the GitHub Actions used in .github/workflows up to date.
+#
+# Every action there is pinned to a commit hash, with its release in a
+# comment ("uses: actions/checkout@<hash> # v7.0.1"). A tag can be moved
+# to different code after review; a commit hash cannot. The cost is that
+# a pinned action never updates by itself, which is what this file is
+# for.
+#
+# Once a month Dependabot checks each action for a newer release. If it
+# finds one, it opens a pull request that changes the hash and the
+# version comment together. If there is nothing newer, it does nothing.
+#
+# The group puts every update into one pull request a month, rather than
+# one per action.
+#
+# Dependabot has no support for CPAN, so this covers the actions only,
+# not Dancer2's Perl dependencies.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]

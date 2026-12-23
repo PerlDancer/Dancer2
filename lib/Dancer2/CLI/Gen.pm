@@ -12,7 +12,7 @@ use CLI::Osprey
     desc => 'Helper script to create new Dancer2 applications';
 
 # For git integration
-use Symbol;
+use File::Spec;
 use IPC::Open3 qw();
 use Try::Tiny;
 use File::Which;
@@ -241,7 +241,7 @@ commands:
           or die "Can't cd to $app_path: $!";
         if( _run_shell_cmd( 'git', 'init') != 0 or
             _run_shell_cmd( 'git', 'add', '.') != 0 or
-            _run_shell_cmd( 'git', 'commit', "-m 'Initial commit of $app_name by Dancer2'" ) != 0 ) {
+            _run_shell_cmd( 'git', 'commit', '-m', "Initial commit of $app_name by Dancer2" ) != 0 ) {
             print $git_error;
         }
         else {
@@ -455,15 +455,20 @@ connection, or pass -x to gen to bypass this check in the future.\n\n";
     }
 }
 
-# Shell out to run git
+# Shell out to run git, throwing its output away. The output goes to the
+# null device, not to a pipe: a pipe nobody reads fills up, and the command
+# then blocks for ever. Windows pipes are small enough for git's
+# line-ending warnings to fill one.
 sub _run_shell_cmd {
     my @cmds = @_;
 
     my $exit_status = try {
+        open my $null_in,  '<', File::Spec->devnull or die "devnull: $!";
+        open my $null_out, '>', File::Spec->devnull or die "devnull: $!";
         my $pid = IPC::Open3::open3(
-            my $stdin,
-            my $stdout,
-            my $stderr = Symbol::gensym,
+            '<&' . fileno($null_in),
+            '>&' . fileno($null_out),
+            undef,
             @cmds,
         );
 
