@@ -8,7 +8,7 @@ mappings
 use strict;
 use warnings;
 
-use Test::More tests => 12;
+use Test::More tests => 13;
 use Dancer2::Serializer::Mutable;
 use Plack::Test;
 use HTTP::Request::Common;
@@ -29,6 +29,12 @@ use Test::Fatal;
     sub serialize   { '{thing}' }
     sub deserialize { '{thing}' }
 
+}
+
+{
+    package My::Not::A::Serializer;
+
+    use Moo;
 }
 
 {
@@ -191,6 +197,20 @@ test_psgi $app, sub {
         exception { $mutable->mapping },
         qr{My/Missing/Serializer\.pm},
         'Mapping a missing + class croaks',
+    );
+}
+
+{
+    my $mutable = Dancer2::Serializer::Mutable->new(
+        config => {
+            mapping => { 'text/x-not' => '+My::Not::A::Serializer' },
+        },
+    );
+
+    like(
+        exception { $mutable->mapping },
+        qr/My::Not::A::Serializer does not consume Dancer2::Core::Role::Serializer/,
+        'Mapping a + class that is not a serializer croaks',
     );
 }
 

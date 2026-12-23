@@ -82,6 +82,12 @@ sub _get_or_build_engine {
         my $class = $self->_serializer_class($name);
         require_module($class);
 
+        # Refuse a class that is not a serializer while the mapping is built;
+        # otherwise it would only fail at the first request in its format.
+        $class->DOES('Dancer2::Core::Role::Serializer')
+            or croak "Serializer::Mutable mapping value '$name': $class "
+            . "does not consume Dancer2::Core::Role::Serializer";
+
         # Weak, or the engine's callback would keep this serializer alive.
         weaken( my $weak_self = $self );
         $class->new( log_cb => sub { $weak_self->log_cb->(@_) } );
@@ -260,7 +266,9 @@ For example, adding L<Dancer2::Serializer::XML> to the mapping would be:
 
 A value starting with C<+> is the full class name of the serializer, used as
 given, so it can name a serializer outside the C<Dancer2::Serializer::>
-namespace. Unlike C<set serializer>, the name is not camelized. For example:
+namespace. Unlike C<set serializer>, the name is not camelized. As with
+C<set serializer>, the class must consume L<Dancer2::Core::Role::Serializer>;
+a mapping naming any other class is a fatal error. For example:
 
     engines:
         serializer:
