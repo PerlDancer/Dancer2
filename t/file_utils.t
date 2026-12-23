@@ -2,7 +2,7 @@ use strict;
 use warnings;
 use utf8;
 
-use Test::More tests => 14;
+use Test::More tests => 15;
 use Test::Fatal;
 use Path::Tiny ();
 use File::Temp 0.22;
@@ -60,6 +60,7 @@ note "escape_filename"; {
     my $names = [
         [ undef      => 'undef' ],
         [ 'abcdef'   => 'abcdef' ],
+        [ '0'        => '0' ],
         [ 'ab++ef'   => 'ab+2b+2bef' ],
         [ 'a/../b.txt'   => 'a+2f+2e+2e+2fb+2etxt' ],
         [ "test\0\0" => 'test+00+00' ],
