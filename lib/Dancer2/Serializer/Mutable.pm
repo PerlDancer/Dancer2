@@ -37,7 +37,10 @@ has mapping => (
             # a request in that format arrives
             for my $s ( values %$mapping ) {
                 # TODO allow for arguments via the config
-                if ( $s eq 'Dumper' && !$self->enable_dumper ) {
+                if ( $self->_serializer_class($s) eq
+                    'Dancer2::Serializer::Dumper'
+                    && !$self->enable_dumper )
+                {
                     croak
                         "The Dumper serializer is disabled. Set "
                         . "engines.serializer.Mutable.enable_dumper to a "
@@ -76,13 +79,27 @@ sub _get_or_build_engine {
     my ( $self, $name ) = @_;
 
     return $self->_engines->{$name} ||= do {
-        my $class = "Dancer2::Serializer::$name";
+        my $class = $self->_serializer_class($name);
         require_module($class);
+
+        # Refuse a class that is not a serializer while the mapping is built;
+        # otherwise it would only fail at the first request in its format.
+        $class->DOES('Dancer2::Core::Role::Serializer')
+            or croak "Serializer::Mutable mapping value '$name': $class "
+            . "does not consume Dancer2::Core::Role::Serializer";
 
         # Weak, or the engine's callback would keep this serializer alive.
         weaken( my $weak_self = $self );
         $class->new( log_cb => sub { $weak_self->log_cb->(@_) } );
     };
+}
+
+# The class a mapping value names: a leading + gives the full class name,
+# anything else is under Dancer2::Serializer::.
+sub _serializer_class {
+    my ( $self, $name ) = @_;
+
+    return $name =~ /\A\+(.+)\z/s ? $1 : "Dancer2::Serializer::$name";
 }
 
 sub serialize {
@@ -247,6 +264,20 @@ For example, adding L<Dancer2::Serializer::XML> to the mapping would be:
                     'text/x-json'        : JSON
                     'text/xml'           : XML
 
+A value starting with C<+> is the full class name of the serializer, used as
+given, so it can name a serializer outside the C<Dancer2::Serializer::>
+namespace. Unlike C<set serializer>, the name is not camelized. As with
+C<set serializer>, the class must consume L<Dancer2::Core::Role::Serializer>;
+a mapping naming any other class is a fatal error. For example:
+
+    engines:
+        serializer:
+            Mutable:
+                mapping:
+                    'text/x-yaml'        : YAML
+                    'text/x-json'        : JSON
+                    'text/x-awesome'     : '+My::Awesome::Serializer'
+
 =head2 Dumper
 
 The Dumper serializer is B<not> available by default, as it deserializes
@@ -276,7 +307,9 @@ C<text/x-data-dumper> to the default mapping:
                 enable_dumper: 1
 
 Attempting to use the Dumper serializer without setting C<enable_dumper>
-to a true value will cause a fatal error.
+to a true value will cause a fatal error. The check applies however the
+mapping names the Dumper serializer, either C<Dumper> or
+C<+Dancer2::Serializer::Dumper>.
 
 =head2 INTERNAL METHODS
 

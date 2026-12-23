@@ -32,7 +32,12 @@
       one. (Peter Mottram)
 
     [ ENHANCEMENTS ]
-    * None
+    * GH #1870: A Serializer::Mutable mapping can name a serializer
+      outside the Dancer2::Serializer namespace with a leading "+", as
+      "set serializer" can. The enable_dumper check covers
+      "+Dancer2::Serializer::Dumper" too. A mapping value naming a class
+      that does not consume Dancer2::Core::Role::Serializer is refused
+      when the mapping is built. (Peter Mottram)
 
     [ DOCUMENTATION ]
     * None
