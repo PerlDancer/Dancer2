@@ -277,6 +277,8 @@ jobs:
 
   native:
     needs: build-in-container
+    # A hung test otherwise holds the job for GitHub's default of six hours.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
