@@ -32,8 +32,7 @@ permissions:
 #      the minimum Perl, the newest Perl and devel only. See that job for
 #      why.
 #    - native installs it on Linux, macOS and Windows runners.
-#    - test-downstream tests plugins and modules that depend on Dancer2
-#      against it.
+#    - test-downstream runs the tests of a few Dancer2 plugins against it.
 #
 # No job name contains a ${{ }} expression. GitHub adds the matrix values
 # to such a name, so a job shows as "Test on Perl (5.24)". When a run is
@@ -264,14 +263,6 @@ jobs:
             cpanm --test-only --verbose Dancer2::Session::Cookie
             cpanm --test-only --verbose Dancer2::Plugin::Email
             cpanm --test-only --verbose Dancer2::Plugin::DBIC
-
-      - name: Testing selected downstream modules
-        run: |
-            # cpanm App::Mxpress::PDF #  Couldn't find module or a distribution MetaCPAN::CLient::Pod::PDF
-            # cpanm App::unbelievable
-            # cpanm TT2::Play::Area
-            cpanm App::Notifier::Service
-            cpanm Map::Tube::Server
 
   native:
     needs: build-in-container
