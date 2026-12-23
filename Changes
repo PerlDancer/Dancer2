@@ -8,6 +8,11 @@
       release requires Perl 5.24, so installing Dancer2 on older Perls
       already fails.
 
+    [ BUG FIXES ]
+    * GH #1814: Fix params('body') dying with "Not a HASH reference" in
+      list context when the request body is not a hash, such as a JSON
+      array. It now returns an empty list. (Claniel)
+
 2.3.1     2026-12-17 16:18:32+00:00 Europe/London
 
     [ SECURITY ]

@@ -349,8 +349,11 @@ sub params {
         return $self->_query_params;
     }
     elsif ( $source eq 'body' ) {
-        return %{ $self->_body_params || {} } if wantarray;
-        return $self->_body_params;
+        # A serializer may have deserialized the body to something other than
+        # a hashref, such as a JSON array, which has no key/value pairs.
+        my $body_params = $self->_body_params;
+        return ( is_hashref($body_params) ? %{$body_params} : () ) if wantarray;
+        return $body_params;
     }
     if ( $source eq 'route' ) {
         return %{ $self->_route_params } if wantarray;
@@ -1212,6 +1215,10 @@ returned.
 
 If source equals C<body>, then only params sent in the request body will be
 returned.
+
+If a serializer deserialized the body to something other than a hashref, such as
+a JSON array, then C<params('body')> returns that data in scalar context, and an
+empty list in list context.
 
 If another value is given for C<$source>, then an exception is triggered.
 
