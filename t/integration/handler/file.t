@@ -139,6 +139,20 @@ subtest 'send_file will not serve a file outside the public directory' => sub {
     is( $system->content, 'SECRET', 'and it does read the requested file' );
 };
 
+subtest 'system_path serves a file outside the root directory' => sub {
+    # On Windows the root directory is that of the current drive, so a file
+    # on another drive is outside it. Stand in for that here by making the
+    # root directory one that does not contain the file.
+    my $elsewhere = Path::Tiny->tempdir;
+    no warnings 'redefine';
+    local *Path::Tiny::rootdir = sub { Path::Tiny::path("$elsewhere") };
+
+    my $test   = Plack::Test->create( SendFileApp->to_app );
+    my $system = $test->request( GET '/system-absolute' );
+    is( $system->code,    200,      'the file is served' );
+    is( $system->content, 'SECRET', 'and its content is what is on disk' );
+};
+
 subtest 'send_file distinguishes missing from unreadable' => sub {
     my $test = Plack::Test->create( SendFileApp->to_app );
 
