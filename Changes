@@ -8,6 +8,36 @@
       release requires Perl 5.24, so installing Dancer2 on older Perls
       already fails.
 
+    [ SECURITY ]
+    * None
+
+    [ BUG FIXES ]
+    * GH #1855, GH #1806: Parse query strings with Plack's parser for both
+      params() and query_parameters(), whatever is installed. Base64 '=='
+      padding is no longer dropped, and a %00 no longer truncates
+      parameter names or values. (Peter Mottram)
+
+    [ ENHANCEMENTS ]
+    * None
+
+    [ DOCUMENTATION ]
+    * None
+
+    [ DEPRECATED ]
+    * None
+
+    [ MISC ]
+    * GH #1855: CGI::Deurl::XS and URL::Encode::XS are no longer used, and
+      $Dancer2::Core::Request::XS_PARSE_QUERY_STRING and $XS_URL_DECODE are
+      removed. Recommend WWW::Form::UrlEncoded::XS for faster parsing.
+      (Peter Mottram)
+    * GH #1855: Behaviour changes: params('query') in scalar context returns
+      {} rather than undef when there is no query string; params('query')
+      returns the parsed query even when called before the other params
+      have been built, where it used to return undef or an empty list; and
+      an empty pair in a query string ("a=1&", "a&&b=1", "&") gives a ''
+      key, as form bodies already do. (Peter Mottram)
+
 2.3.1     2026-12-17 16:18:32+00:00 Europe/London
 
     [ SECURITY ]
