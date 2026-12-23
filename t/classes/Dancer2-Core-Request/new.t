@@ -1,6 +1,6 @@
 use strict;
 use warnings;
-use Test::More tests => 10;
+use Test::More tests => 11;
 use Test::Fatal;
 use Plack::Test;
 use HTTP::Request::Common;
@@ -409,6 +409,31 @@ subtest 'Checking request ID' => sub {
         $test->request( GET '/' )->is_success,
         'Request successful',
     );
+};
+
+subtest 'Request id belongs to the request, not the latest one' => sub {
+    my $make_request = sub {
+        Dancer2::Core::Request->new( env => {
+            REQUEST_METHOD    => 'GET',
+            PATH_INFO         => '/',
+            QUERY_STRING      => '',
+            'psgi.url_scheme' => 'http',
+            SERVER_NAME       => 'localhost',
+            SERVER_PORT       => 80,
+        } );
+    };
+
+    my ( $first, $second, $third ) =
+        ( $make_request->(), $make_request->(), $make_request->() );
+
+    isnt( $first->id,  $second->id, 'First two requests have different ids' );
+    isnt( $second->id, $third->id,  'Last two requests have different ids' );
+    is( $second->id, $first->id + 1, 'Ids are assigned in creation order' );
+
+    my $clone = $first->_shallow_clone( {}, {} );
+    isnt( $clone->id, $first->id, 'Forwarded request gets its own id' );
+    is( $first->id, $second->id - 1,
+        'Original request keeps its id after forwarding' );
 };
 
 subtest 'is_$method (head/post/get/put/delete/patch' => sub {
