@@ -26,6 +26,10 @@
       again, instead of running the route with no data, as it has done
       since 2.2.2. A format named in a configured mapping is refused too,
       which it never was. (Peter Mottram)
+    * A response an on_hook_exception hook halted while a refused body's
+      400 was built is no longer served to the next request in place of
+      its own; the refused request is now cleaned up like a dispatched
+      one. (Peter Mottram)
 
     [ ENHANCEMENTS ]
     * None

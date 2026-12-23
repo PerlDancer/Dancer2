@@ -1679,11 +1679,14 @@ sub dispatch {
             charset => $self->config->{charset},
         )->throw;
 
-        # Building the request attached it to the serializer, which answers
-        # the 400 in the format it asked for. This path skips the cleanup a
-        # dispatched request gets, so clear it here: left attached, it would
-        # decide how Serializer::Mutable reads the next request's body.
-        $_->clear_request for @{ $self->defined_engines };
+        # Clean up only now that the 400 is built: the serializer still has
+        # the request attached, and answers in the format it asked for.
+        # Without this, what the refused request left on the app and its
+        # engines would decide the next request: its request attached to
+        # the serializer decides how Serializer::Mutable reads the next body,
+        # and a response an on_hook_exception hook halted while the 400 was
+        # built is served in place of the next request's own.
+        $self->cleanup;
 
         return $response;
     }
