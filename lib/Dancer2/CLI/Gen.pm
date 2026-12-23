@@ -241,7 +241,7 @@ commands:
           or die "Can't cd to $app_path: $!";
         if( _run_shell_cmd( 'git', 'init') != 0 or
             _run_shell_cmd( 'git', 'add', '.') != 0 or
-            _run_shell_cmd( 'git', 'commit', "-m 'Initial commit of $app_name by Dancer2'" ) != 0 ) {
+            _run_shell_cmd( 'git', 'commit', '-m', "Initial commit of $app_name by Dancer2" ) != 0 ) {
             print $git_error;
         }
         else {

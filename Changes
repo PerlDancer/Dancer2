@@ -20,6 +20,8 @@
       a file on a different drive from the current directory.
     * dancer2 gen -g no longer hangs on Windows when git writes more output
       than a pipe holds.
+    * dancer2 gen -g no longer puts quotes around its initial commit
+      message.
 
     [ ENHANCEMENTS ]
     * None
