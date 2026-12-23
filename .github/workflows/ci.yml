@@ -39,9 +39,9 @@ permissions:
 # skipped before its matrices are built, GitHub shows the name as written,
 # and an expression in it would show as raw ${{ matrix.perl }}.
 #
-# The workflow runs on every push and pull request, and also once a day,
-# so a new release of a dependency that breaks Dancer2 shows up even when
-# nobody is pushing.
+# The workflow runs on every push, on pull requests from forks (see
+# perl-versions), and also once a day, so a new release of a dependency
+# that breaks Dancer2 shows up even when nobody is pushing.
 
 jobs:
   # The full test suite on every Perl, on perl-tester images
@@ -125,8 +125,19 @@ jobs:
   # fail to pull the missing one. The list comes from Docker Hub and
   # is cached for the day, so a Hub outage does not fail the run while a
   # list from an earlier day is cached.
+  #
+  # Every other job waits for this one, so its `if` also decides whether
+  # the run does anything. A pull request from a branch in this repository
+  # is skipped: the push to that branch already runs the same tests, and
+  # its checks show on the pull request. A pull request from a fork still
+  # runs, since the fork's own push ran in the fork, not here.
   perl-versions:
-    if: ${{ github.repository == 'PerlDancer/Dancer2' || github.event_name != 'schedule' }}
+    if: >-
+      ${{
+        ( github.repository == 'PerlDancer/Dancer2' || github.event_name != 'schedule' )
+        && ( github.event_name != 'pull_request'
+             || github.event.pull_request.head.repo.full_name != github.repository )
+      }}
     runs-on: ubuntu-latest
     name: List Perl versions
     outputs:
