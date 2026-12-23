@@ -112,7 +112,7 @@ sub set_path_info { $_[0]->env->{'PATH_INFO'} = $_[1] }
 # XXX: incompatible with Plack::Request
 sub body { $_[0]->raw_body }
 
-sub id { $_id }
+sub id { $_[0]->{'id'} }
 
 # Private 'read-only' attributes for request params. See the params()
 # method for the public interface.
