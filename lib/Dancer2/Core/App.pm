@@ -1672,12 +1672,23 @@ sub dispatch {
     if ( ! $request_built_successfully ) {
         my $err = $@;
         Scalar::Util::weaken(my $app = $self);
-        return Dancer2::Core::Error->new(
+        my $response = Dancer2::Core::Error->new(
             app     => $app,
             message => $err,
             status  => 400,    # 400 Bad request (dont send again), rather than 500
             charset => $self->config->{charset},
         )->throw;
+
+        # Clean up only now that the 400 is built: the serializer still has
+        # the request attached, and answers in the format it asked for.
+        # Without this, what the refused request left on the app and its
+        # engines would decide the next request: its request attached to
+        # the serializer decides how Serializer::Mutable reads the next body,
+        # and a response an on_hook_exception hook halted while the 400 was
+        # built is served in place of the next request's own.
+        $self->cleanup;
+
+        return $response;
     }
 
     my $cname = $self->session_engine->cookie_name;
