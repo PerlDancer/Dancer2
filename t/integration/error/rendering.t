@@ -22,8 +22,8 @@ use HTTP::Request::Common;
     set session         => 'Simple';
 
     # Settings that the environment dump will walk over. Three should be
-    # censored by the default pattern (pass|card.?num|pan|secret), one should
-    # not - otherwise "nothing leaked" could just mean "nothing was dumped".
+    # censored by the default pattern, one should not - otherwise "nothing
+    # leaked" could just mean "nothing was dumped".
     set my_password    => 'PASSWORD-MUST-NOT-LEAK';
     set card_number    => '4111111111111111';
     set api_secret     => 'SECRET-MUST-NOT-LEAK';
@@ -112,8 +112,9 @@ subtest 'sensitive-looking settings are censored from the dump' => sub {
     unlike( $body, qr/SECRET-MUST-NOT-LEAK/,
         'a value under a key matching "secret" is not shown' );
 
-    like( $body, qr/Hidden \(looks potentially sensitive\)/,
-        'the replacement text is shown in their place' );
+    like( $body, qr/$_\b.*Hidden \(looks potentially sensitive\)/,
+        "the replacement text is shown for $_" )
+        for qw(my_password card_number api_secret);
     like( $body, qr/sensitive-looking keys hidden/,
         'and the page says how many values were hidden' );
 };
