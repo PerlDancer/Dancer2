@@ -387,6 +387,10 @@ sub backtrace {
     # no file/line found, cannot open a file for context
     return $html unless $file and $line;
 
+    # The message can hold text from the client, which must not choose a file
+    # to read.
+    return $html unless _is_loaded_file($file);
+
     # file and line are located, let's read the source Luke!
     my $path = Path::Tiny::path($file);
     return $html if !$path->is_file;
@@ -468,6 +472,19 @@ sub get_caller {
 }
 
 # private
+
+# The script perl was started with, which is not in %INC. Taken when this
+# module loads, as a server may change $0 later.
+my $script = $0;
+
+# Whether perl has loaded code from this file, named as perl names it in an
+# error message.
+sub _is_loaded_file {
+    my $file = shift;
+
+    return 1 if $file eq $script;
+    return !!grep { defined && !ref && $_ eq $file } values %INC;
+}
 
 # Replaces the entities that are illegal in (X)HTML.
 sub _html_encode {
@@ -611,6 +628,10 @@ This method tries to find out where the error appeared according to the actual
 error message (using the C<message> attribute) and tries to parse it (supporting
 the regular/default Perl warning or error pattern and the L<Devel::SimpleTrace>
 output) and then returns an error-highlighted C<message>.
+
+Lines are only shown from files perl has loaded: the script itself, and those
+loaded with C<use>, C<require> or C<do>. The message can hold text from the
+client, which could otherwise name any file.
 
 =head2 dumper
 

@@ -349,7 +349,8 @@ subtest 'backtrace encodes the file name' => sub {
 
     # No < or >, which Windows does not allow in file names.
     my $file = $dir->child(q{a&b'c.pl});
-    $file->spew_utf8("first\nsecond\nthird\n");
+    $file->spew_utf8("1;\n2;\n3;\n");
+    do "$file" or die $@ || $!;    # only loaded files are shown
 
     my $html = Dancer2::Core::Error->new(
         message => "Oops at $file line 2." )->backtrace;
@@ -357,7 +358,7 @@ subtest 'backtrace encodes the file name' => sub {
     my ($title) = $html =~ m{<div class="title">(.*?)</div>};
     like $title, qr/a&amp;b&#39;c\.pl around line 2$/,
       'the title has the encoded file name';
-    like $html, qr{<tr class="errline"><th>2</th><td>second</td>},
+    like $html, qr{<tr class="errline"><th>2</th><td>2;</td>},
       'the source is still read from the real file';
 };
 
