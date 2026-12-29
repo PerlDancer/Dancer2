@@ -290,6 +290,8 @@ subtest censor => sub {
             private_key privatekey     salt          dsn
             card_number cardnum        pan           cvv
             ssn         userSSN        server_token  authorisation
+            access_key  encryption_key signing_key   cookie_key
+            jwt         DATABASE_URL   connection_string
             )
         ) {
             my $data = { $key => 'visible' };
