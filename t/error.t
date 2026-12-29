@@ -361,6 +361,17 @@ subtest 'backtrace encodes the file name' => sub {
       'the source is still read from the real file';
 };
 
+subtest 'environment encodes the stack' => sub {
+    my $error = Dancer2::Core::Error->new;
+
+    # A #line directive puts markup in the file name caller() reports.
+    my $page = eval qq{#line 1 "a<b>&c.pl"\n\$error->environment};
+
+    like $page, qr/ in a&lt;b&gt;&amp;c\.pl l\. 1$/m,
+      'the file name is encoded';
+    unlike $page, qr/a<b>/, '... and not also shown raw';
+};
+
 
 done_testing;
 

@@ -439,7 +439,7 @@ sub dumper {
 sub environment {
     my ($self) = @_;
 
-    my $stack = $self->get_caller;
+    my $stack = _html_encode( $self->get_caller );
     my $settings = $self->has_app && $self->app->settings;
     my $session = $self->has_app && $self->app->_has_session && $self->app->session->data;
     my $env = $self->has_app && $self->app->has_request && $self->app->request->env;
@@ -551,6 +551,11 @@ The function to use to censor error messages. By default it uses the C<censor> m
             )->censor(@_);
          }
          setting error_censor => 'MyApp::censor';
+
+The default goes by key names only, and searches nested hashes but not
+arrays. A hash under a matching key is not hidden whole: its own keys are
+checked one by one. Secrets inside other strings, such as a token in
+C<QUERY_STRING>, are still shown.
 
 It can be configured via the app setting C<error_censor>. If provided, 
 C<error_censor> has to be the fully qualified name of the censor 
