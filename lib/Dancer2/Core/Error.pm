@@ -85,7 +85,7 @@ has censor => (
 
         # reminder: update POD below if changing the config here
          my $data_censor = use_module('Data::Censor')->new(
-             sensitive_fields => qr/pass|card.?num|pan|secret/i,
+             sensitive_fields => qr/pass|secret|token|auth|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn/i,
              replacement => "Hidden (looks potentially sensitive)",
          );
 
@@ -394,7 +394,7 @@ sub backtrace {
     my @lines;
     eval { @lines = $path->lines_utf8; 1; } or return $html;
 
-    $html .= qq|<div class="title">$file around line $line</div>|;
+    $html .= qq|<div class="title">| . _html_encode($file) . qq| around line $line</div>|;
 
     # get 5 lines of context
     my $start = $line - 5 > 1 ? $line - 5 : 1;
@@ -546,7 +546,7 @@ The function to use to censor error messages. By default it uses the C<censor> m
          # is equivalent to
          sub MyApp::censor {
              Data::Censor->new(
-                sensitive_fields => qr/pass|card.?num|pan|secret/i,
+                sensitive_fields => qr/pass|secret|token|auth|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn/i,
                 replacement      => "Hidden (looks potentially sensitive)",
             )->censor(@_);
          }

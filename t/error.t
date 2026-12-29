@@ -255,10 +255,26 @@ subtest censor => sub {
     $app->setting( password => 'potato' ); # oh my, we're leaking a password
 
     subtest 'core censor()' => sub {
+        $app->setting( api_token   => 'tok-very-unique-value' );
+        $app->setting( api_key     => 'key-very-unique-value' );
+        $app->setting( credentials => 'cred-very-unique-value' );
+        $app->setting( private_key => 'pk-very-unique-value' );
+        $app->setting( innocent    => 'innocent-very-unique-value' );
+
         my $error = Dancer2::Core::Error->new( app => $app );
 
         unlike $error->environment => qr/potato/, 'the password is censored';
         like $error->environment => qr/^.*password.*Hidden.*$/m, 'we say it is hidden';
+
+        for my $value (
+            qw(tok-very-unique-value key-very-unique-value
+               cred-very-unique-value pk-very-unique-value)
+        ) {
+            unlike $error->environment => qr/\Q$value\E/,
+              "$value is censored by the default error_censor";
+        }
+        like $error->environment => qr/innocent-very-unique-value/,
+          'non-sensitive values still appear';
     };
 
     subtest 'custom censor' => sub {

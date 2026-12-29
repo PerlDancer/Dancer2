@@ -424,6 +424,7 @@ We are also on IRC: #dancer on irc.perl.org.
     Timothy Alexis Vass
     Tina Müller
     Tom Hukins
+    Umut Yunus
     Upasana Shukla
     Utkarsh Gupta
     Vernon Lyon
