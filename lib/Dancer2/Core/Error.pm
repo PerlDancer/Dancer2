@@ -477,13 +477,22 @@ sub get_caller {
 # module loads, as a server may change $0 later.
 my $script = $0;
 
-# Whether perl has loaded code from this file, named as perl names it in an
-# error message.
+# Whether perl has loaded code from this file, or tried to, named as perl names
+# it in an error message.
 sub _is_loaded_file {
     my $file = shift;
 
     return 1 if $file eq $script;
-    return !!grep { defined && !ref && $_ eq $file } values %INC;
+    return 1 if grep { defined && !ref && $_ eq $file } values %INC;
+
+    # When a file fails while require is loading it, perl keeps its key in %INC
+    # but not the path it was found at.
+    for my $name ( grep { !defined $INC{$_} } keys %INC ) {
+        return 1 if $file eq $name;
+        return 1 if grep { !ref && "$_/$name" eq $file } @INC;
+    }
+
+    return 0;
 }
 
 # Replaces the entities that are illegal in (X)HTML.
@@ -629,8 +638,8 @@ error message (using the C<message> attribute) and tries to parse it (supporting
 the regular/default Perl warning or error pattern and the L<Devel::SimpleTrace>
 output) and then returns an error-highlighted C<message>.
 
-Lines are only shown from files perl has loaded: the script itself, and those
-loaded with C<use>, C<require> or C<do>. The message can hold text from the
+Lines are only shown from files perl has loaded, or failed to load: the script
+itself, and those loaded with C<use>, C<require> or C<do>. The message can hold text from the
 client, which could otherwise name any file.
 
 =head2 dumper
