@@ -85,7 +85,7 @@ has censor => (
 
         # reminder: update POD below if changing the config here
          my $data_censor = use_module('Data::Censor')->new(
-             sensitive_fields => qr/pass|secret|token|auth|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn/i,
+             sensitive_fields => qr/pass|secret|(?<!no_server_)token|auth(?!or(?!i[sz]))|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn(?!ame)/i,
              replacement => "Hidden (looks potentially sensitive)",
          );
 
@@ -546,7 +546,7 @@ The function to use to censor error messages. By default it uses the C<censor> m
          # is equivalent to
          sub MyApp::censor {
              Data::Censor->new(
-                sensitive_fields => qr/pass|secret|token|auth|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn/i,
+                sensitive_fields => qr/pass|secret|(?<!no_server_)token|auth(?!or(?!i[sz]))|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn(?!ame)/i,
                 replacement      => "Hidden (looks potentially sensitive)",
             )->censor(@_);
          }

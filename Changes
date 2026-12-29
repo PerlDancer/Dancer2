@@ -12,8 +12,10 @@
     * GH #1808: Widen the default error_censor pattern so values under
       keys matching token, auth, credential, api_key, private_key, salt,
       dsn, cvv or ssn are hidden on stacktrace error pages, not just
-      pass/card_num/pan/secret; also HTML-encode the file name in the
-      backtrace context title. (Umut Yunus)
+      pass/card_num/pan/secret. As before, a hash under such a key is
+      not hidden whole: its own keys are checked one by one. Also
+      HTML-encode the file name in the backtrace context title.
+      (Umut Yunus, Peter Mottram)
     * GH #1868: A request whose body was refused no longer stays attached
       to the serializer. Under Serializer::Mutable it decided how later
       requests' bodies, from any client, were read and answered, until a

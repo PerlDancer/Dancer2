@@ -115,8 +115,8 @@ subtest 'sensitive-looking settings are censored from the dump' => sub {
     like( $body, qr/$_\b.*Hidden \(looks potentially sensitive\)/,
         "the replacement text is shown for $_" )
         for qw(my_password card_number api_secret);
-    like( $body, qr/sensitive-looking keys hidden/,
-        'and the page says how many values were hidden' );
+    like( $body, qr/Values of 3 sensitive-looking keys hidden/,
+        'and the page counts those three and nothing else' );
 };
 
 subtest 'sensitive-looking session values are censored too' => sub {

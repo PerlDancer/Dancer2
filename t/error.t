@@ -289,13 +289,20 @@ subtest censor => sub {
             credential  api_key        api-key       apikey
             private_key privatekey     salt          dsn
             card_number cardnum        pan           cvv
-            ssn
+            ssn         userSSN        server_token  authorisation
             )
         ) {
             my $data = { $key => 'visible' };
             is $error->censor->($data), 1, "$key counts as sensitive";
             is $data->{$key}, 'Hidden (looks potentially sensitive)',
               "... and its value is replaced";
+        }
+
+        # Harmless keys that contain "token", "auth" or "ssn".
+        for my $key (qw( no_server_tokens author authority className )) {
+            my $data = { $key => 'visible' };
+            is $error->censor->($data), 0, "$key does not count as sensitive";
+            is $data->{$key}, 'visible', '... and its value is kept';
         }
     };
 
