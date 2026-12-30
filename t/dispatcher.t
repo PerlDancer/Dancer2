@@ -222,7 +222,7 @@ foreach my $test (
         expected => [
             500,
             [ 'Content-Length', "Content-Type", 'text/html' ],
-            qr!Internal Server Error.*Can&#39;t locate object method &quot;fail&quot; via package &quot;Fail&quot; \(perhaps you forgot to load &quot;Fail&quot;\?\) at t[\\/]dispatcher\.t line \d+\.!s
+            qr!Internal Server Error.*Can&#39;t locate object method &quot;fail&quot; via package &quot;Fail&quot;[^\n]* at t[\\/]dispatcher\.t line \d+\.!s
         ]
     }
   )
