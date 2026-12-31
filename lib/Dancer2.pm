@@ -411,6 +411,7 @@ We are also on IRC: #dancer on irc.perl.org.
     Sakshee Vijay (sakshee3)
     Sam Kington
     Samit Badle
+    Sanjay Santhanam
     Sebastien Deseille (sdeseille)
     Sergiy Borodych
     Shlomi Fish
