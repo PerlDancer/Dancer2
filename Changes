@@ -10,10 +10,15 @@
 
     [ SECURITY ]
     * GH #1808: Widen the default error_censor pattern so values under
-      keys matching token, auth, credential, api_key, private_key, salt,
-      dsn, cvv or ssn are hidden on stacktrace error pages, not just
-      pass/card_num/pan/secret; also HTML-encode the file name in the
-      backtrace context title. (Umut Yunus)
+      keys matching token, auth, credential, api_key, private_key,
+      access_key, encryption_key, signing_key, cookie_key, jwt, salt,
+      dsn, database_url, connection_string, cvv or ssn are hidden on
+      stacktrace error pages, not just pass/card_num/pan/secret. As
+      before, a hash under such a key is not hidden whole: its own keys
+      are checked one by one, and hashes inside arrays are not checked.
+      Also HTML-encode the file name in the backtrace context title, and
+      the Stack section.
+      (Umut Yunus, Peter Mottram)
     * GH #1868: A request whose body was refused no longer stays attached
       to the serializer. Under Serializer::Mutable it decided how later
       requests' bodies, from any client, were read and answered, until a
@@ -46,9 +51,16 @@
       "+Dancer2::Serializer::Dumper" too. A mapping value naming a class
       that does not consume Dancer2::Core::Role::Serializer is refused
       when the mapping is built. (Peter Mottram)
+    * The stacktrace page only shows source from files perl has loaded,
+      or failed to load. It took the file name from the error message,
+      which can hold text from a request, so it could show any text file.
+      (Peter Mottram)
 
     [ DOCUMENTATION ]
-    * None
+    * Say plainly that show_stacktrace leaks information and must never be
+      enabled in production, and set the environment to production in every
+      production example in the deployment guide. Most ran as development,
+      where a generated app has it enabled. (Peter Mottram)
 
     [ DEPRECATED ]
     * None

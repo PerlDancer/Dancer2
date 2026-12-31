@@ -14,6 +14,18 @@ running your app in production. This guide walks you through the most
 common deployment options, from using the development web server to
 setting up robust production configurations.
 
+=head1 Set the Environment to Production
+
+Dancer2 runs in the C<development> environment unless told otherwise. In a
+generated app, that environment turns on C<show_stacktrace>, so anybody who
+causes an error is shown a page with your settings, the session, and the
+request.
+
+Whichever server you use, set the environment to C<production>, so that
+F<environments/production.yml> is loaded. The examples below do this with
+the C<-E> option of C<plackup>, or with an environment variable. See
+L<Dancer2::Manual::Config/DANCER_ENVIRONMENT>.
+
 =head1 Stand-Alone Development Server
 
 Dancer2 applications come with a built-in development server that is
@@ -92,7 +104,7 @@ applications. It is designed for production environments.
 
 To run your app with Starman:
 
-    plackup -s Starman --workers 5 --port 5000 bin/app.psgi
+    plackup -E production -s Starman --workers 5 --port 5000 bin/app.psgi
 
 The C<--workers> flag specifies the number of worker processes to handle
 requests. Adjust this based on your server's resources.
@@ -104,7 +116,7 @@ focuses on long-lived connections and minimal overhead.
 
 Run your app with Gazelle like this:
 
-    plackup -s Gazelle -p 5000 bin/app.psgi
+    plackup -E production -s Gazelle -p 5000 bin/app.psgi
 
 Gazelle provides options for optimizing keep-alive connections and
 handling large numbers of requests efficiently.
@@ -121,7 +133,7 @@ to interact with the superdaemon.
 
 You can manage most PSGI-based app server with F<start_server>:
 
-    start_server --port 5000  -- plackup -s Gazelle -a app.psgi
+    start_server --port 5000  -- plackup -E production -s Gazelle -a app.psgi
 
 =head2 Using uWSGI
 
@@ -134,7 +146,10 @@ documentation: L<https://uwsgi-docs.readthedocs.io/en/latest/Perl.html>.
 
 A basic configuration might look like this:
 
-    uwsgi --http :5000 --plugin psgi --psgi bin/app.psgi
+    PLACK_ENV=production uwsgi --http :5000 --plugin psgi --psgi bin/app.psgi
+
+Without C<PLACK_ENV>, uWSGI sets it to C<uwsgi>, and Dancer2 does not load
+F<environments/production.yml>.
 
 uWSGI is powerful and supports features like process management, load
 balancing, and integration with NGINX.
@@ -213,6 +228,7 @@ application is compiled and served on every request. To enable CGI:
         ServerName example.com
 
         DocumentRoot /path/to/your/app/public
+        SetEnv DANCER_ENVIRONMENT production
         ScriptAlias / /path/to/your/app/bin/app.psgi
     </VirtualHost>
 
@@ -224,6 +240,7 @@ FastCGI is a more efficient alternative to CGI. Install a PSGI-to-FastCGI adapte
         ServerName example.com
 
         DocumentRoot /path/to/your/app/public
+        FcgidInitialEnv DANCER_ENVIRONMENT production
         <Location />
             SetHandler fcgid-script
             Options +ExecCGI

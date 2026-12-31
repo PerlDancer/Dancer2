@@ -480,10 +480,21 @@ error is caught. If set to false, Dancer2 will render the default error
 page, using C<$public/$error_code.html> if it exists, C<$views/$error_code.tt> or the template specified
 by the C<error_template> setting.
 
-The error screen attempts to sanitise sensitive looking information
-(passwords / card numbers in the request, etc) but you still should not have
-show_stacktrace enabled whilst in production, as there is still a risk of
-divulging details.
+B<Never enable this in production.> The debug screen is shown to whoever
+caused the error, and it B<will> leak information: source code, file paths,
+your app's settings, the session's data, and the request, including its
+cookies, URL parameters and form fields.
+
+Values in the settings, session and request environment are hidden if the
+name of their key looks sensitive, such as C<password>. That is a
+convenience for when you share a debug screen, not a protection: secrets
+under other names are shown, and so are those in cookies, URLs and form
+fields, even a field named C<password>. See
+L<Dancer2::Core::Error/censor> to change which names are hidden.
+
+Dancer2 runs in the C<development> environment, where a generated app has
+this setting enabled, unless you set another. See
+L<Dancer2::Manual::Deployment/Set the Environment to Production>.
 
 =head3 error_template (template path)
 

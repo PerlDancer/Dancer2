@@ -9,6 +9,7 @@ use HTTP::Request::Common;
 use Ref::Util qw<is_coderef>;
 use List::Util qw<all>;
 use Module::Runtime qw/ require_module /;
+use Path::Tiny ();
 
 use Dancer2::Core::App;
 use Dancer2::Core::Response;
@@ -277,6 +278,36 @@ subtest censor => sub {
           'non-sensitive values still appear';
     };
 
+    subtest 'default pattern' => sub {
+        my $error = Dancer2::Core::Error->new( app => $app );
+
+        # Each key matches only one alternative of the default pattern, so
+        # losing any one of them fails a test here.
+        for my $key (
+            qw(
+            passphrase  client_secret  access_token  HTTP_AUTHORIZATION
+            credential  api_key        api-key       apikey
+            private_key privatekey     salt          dsn
+            card_number cardnum        pan           cvv
+            ssn         userSSN        server_token  authorisation
+            access_key  encryption_key signing_key   cookie_key
+            jwt         DATABASE_URL   connection_string
+            )
+        ) {
+            my $data = { $key => 'visible' };
+            is $error->censor->($data), 1, "$key counts as sensitive";
+            is $data->{$key}, 'Hidden (looks potentially sensitive)',
+              "... and its value is replaced";
+        }
+
+        # Harmless keys that contain "token", "auth" or "ssn".
+        for my $key (qw( no_server_tokens author authority className )) {
+            my $data = { $key => 'visible' };
+            is $error->censor->($data), 0, "$key does not count as sensitive";
+            is $data->{$key}, 'visible', '... and its value is kept';
+        }
+    };
+
     subtest 'custom censor' => sub {
 
         subtest 'via function string' => sub {
@@ -309,6 +340,37 @@ subtest censor => sub {
         };
 
     }
+};
+
+subtest 'backtrace encodes the file name' => sub {
+    my $dir = Path::Tiny->tempdir;
+    plan skip_all => 'backtrace() needs a path without whitespace'
+      if $dir =~ /\s/;
+
+    # No < or >, which Windows does not allow in file names.
+    my $file = $dir->child(q{a&b'c.pl});
+    $file->spew_utf8("1;\n2;\n3;\n");
+    do "$file" or die $@ || $!;    # only loaded files are shown
+
+    my $html = Dancer2::Core::Error->new(
+        message => "Oops at $file line 2." )->backtrace;
+
+    my ($title) = $html =~ m{<div class="title">(.*?)</div>};
+    like $title, qr/a&amp;b&#39;c\.pl around line 2$/,
+      'the title has the encoded file name';
+    like $html, qr{<tr class="errline"><th>2</th><td>2;</td>},
+      'the source is still read from the real file';
+};
+
+subtest 'environment encodes the stack' => sub {
+    my $error = Dancer2::Core::Error->new;
+
+    # A #line directive puts markup in the file name caller() reports.
+    my $page = eval qq{#line 1 "a<b>&c.pl"\n\$error->environment};
+
+    like $page, qr/ in a&lt;b&gt;&amp;c\.pl l\. 1$/m,
+      'the file name is encoded';
+    unlike $page, qr/a<b>/, '... and not also shown raw';
 };
 
 

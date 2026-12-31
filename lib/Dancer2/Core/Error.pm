@@ -85,7 +85,7 @@ has censor => (
 
         # reminder: update POD below if changing the config here
          my $data_censor = use_module('Data::Censor')->new(
-             sensitive_fields => qr/pass|secret|token|auth|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn/i,
+             sensitive_fields => qr/pass|secret|(?<!no_server_)token|auth(?!or(?!i[sz]))|credential|(?:api|private|access|encryption|signing|cookie).?key|jwt|salt|dsn|database.?url|connection.?string|card.?num|pan|cvv|ssn(?!ame)/i,
              replacement => "Hidden (looks potentially sensitive)",
          );
 
@@ -387,6 +387,10 @@ sub backtrace {
     # no file/line found, cannot open a file for context
     return $html unless $file and $line;
 
+    # The message can hold text from the client, which must not choose a file
+    # to read.
+    return $html unless _is_loaded_file($file);
+
     # file and line are located, let's read the source Luke!
     my $path = Path::Tiny::path($file);
     return $html if !$path->is_file;
@@ -439,7 +443,7 @@ sub dumper {
 sub environment {
     my ($self) = @_;
 
-    my $stack = $self->get_caller;
+    my $stack = _html_encode( $self->get_caller );
     my $settings = $self->has_app && $self->app->settings;
     my $session = $self->has_app && $self->app->_has_session && $self->app->session->data;
     my $env = $self->has_app && $self->app->has_request && $self->app->request->env;
@@ -468,6 +472,28 @@ sub get_caller {
 }
 
 # private
+
+# The script perl was started with, which is not in %INC. Taken when this
+# module loads, as a server may change $0 later.
+my $script = $0;
+
+# Whether perl has loaded code from this file, or tried to, named as perl names
+# it in an error message.
+sub _is_loaded_file {
+    my $file = shift;
+
+    return 1 if $file eq $script;
+    return 1 if grep { defined && !ref && $_ eq $file } values %INC;
+
+    # When a file fails while require is loading it, perl keeps its key in %INC
+    # but not the path it was found at.
+    for my $name ( grep { !defined $INC{$_} } keys %INC ) {
+        return 1 if $file eq $name;
+        return 1 if grep { !ref && "$_/$name" eq $file } @INC;
+    }
+
+    return 0;
+}
 
 # Replaces the entities that are illegal in (X)HTML.
 sub _html_encode {
@@ -546,11 +572,17 @@ The function to use to censor error messages. By default it uses the C<censor> m
          # is equivalent to
          sub MyApp::censor {
              Data::Censor->new(
-                sensitive_fields => qr/pass|secret|token|auth|credential|api.?key|private.?key|salt|dsn|card.?num|pan|cvv|ssn/i,
+                sensitive_fields => qr/pass|secret|(?<!no_server_)token|auth(?!or(?!i[sz]))|credential|(?:api|private|access|encryption|signing|cookie).?key|jwt|salt|dsn|database.?url|connection.?string|card.?num|pan|cvv|ssn(?!ame)/i,
                 replacement      => "Hidden (looks potentially sensitive)",
             )->censor(@_);
          }
          setting error_censor => 'MyApp::censor';
+
+The default goes by key names only, and searches nested hashes but not
+arrays. A hash under a matching key is not hidden whole: its own keys are
+checked one by one. Cookies, form fields, and secrets inside other strings,
+such as a token in C<QUERY_STRING>, are still shown, so this does not make
+C<show_stacktrace> safe to use in production.
 
 It can be configured via the app setting C<error_censor>. If provided, 
 C<error_censor> has to be the fully qualified name of the censor 
@@ -606,6 +638,10 @@ This method tries to find out where the error appeared according to the actual
 error message (using the C<message> attribute) and tries to parse it (supporting
 the regular/default Perl warning or error pattern and the L<Devel::SimpleTrace>
 output) and then returns an error-highlighted C<message>.
+
+Lines are only shown from files perl has loaded, or failed to load: the script
+itself, and those loaded with C<use>, C<require> or C<do>. The message can hold text from the
+client, which could otherwise name any file.
 
 =head2 dumper
 
