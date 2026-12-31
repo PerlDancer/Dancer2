@@ -580,8 +580,9 @@ The function to use to censor error messages. By default it uses the C<censor> m
 
 The default goes by key names only, and searches nested hashes but not
 arrays. A hash under a matching key is not hidden whole: its own keys are
-checked one by one. Secrets inside other strings, such as a token in
-C<QUERY_STRING>, are still shown.
+checked one by one. Cookies, form fields, and secrets inside other strings,
+such as a token in C<QUERY_STRING>, are still shown, so this does not make
+C<show_stacktrace> safe to use in production.
 
 It can be configured via the app setting C<error_censor>. If provided, 
 C<error_censor> has to be the fully qualified name of the censor 

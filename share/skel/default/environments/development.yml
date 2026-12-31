@@ -14,6 +14,8 @@ log: "core"
 # should Dancer2 show a stacktrace when an 5xx error is caught?
 # if set to yes, public/500.html will be ignored and either
 # views/500.tt, 'error_template' template, or a default error template will be used.
+# Never enable this in production: the page shows your settings, the session
+# and the request, including cookies and passwords, to whoever causes an error.
 show_stacktrace: 1
 
 # print the banner

@@ -57,7 +57,10 @@
       (Peter Mottram)
 
     [ DOCUMENTATION ]
-    * None
+    * Say plainly that show_stacktrace leaks information and must never be
+      enabled in production, and set the environment to production in every
+      production example in the deployment guide. Most ran as development,
+      where a generated app has it enabled. (Peter Mottram)
 
     [ DEPRECATED ]
     * None
