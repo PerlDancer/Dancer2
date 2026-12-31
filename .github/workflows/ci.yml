@@ -73,11 +73,14 @@ jobs:
             dzil test --author --release
 
 
-      # test t/issues/gh-811.t depends on Dancer2::Session::Cookie so it is skipped the first time
+      # test t/issues/gh-811.t depends on Dancer2::Session::Cookie and the
+      # Dumper tests in t/serializer_mutable_custom.t on
+      # Dancer2::Serializer::Dumper, so they are skipped the first time
       # but it feel cleaner to run the tests once before we install Dancer
       - name: Install Extra dependencies
         run: |
             cpanm --notest Dancer2::Session::Cookie
+            cpanm --notest Dancer2::Serializer::Dumper
 
       - name: Full test cycle
         run: |
