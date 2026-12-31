@@ -1,10 +1,5 @@
 {{$NEXT}}
 
-    [ BUG FIXES ]
-    * GH #1810: request->id now returns the request's own id instead of
-      the id of the most recently created request, so log lines and
-      to_string identify the right request. (Sanjay Santhanam)
-
     [ MINIMUM PERL VERSION ]
     * GH #1871: Dancer2 now requires Perl 5.24 or later. This follows the
       Perl toolchain's policy (the Lyon Amendment), under which a release
@@ -40,6 +35,9 @@
       400 was built is no longer served to the next request in place of
       its own; the refused request is now cleaned up like a dispatched
       one. (Peter Mottram)
+    * GH #1810: request->id now returns the request's own id instead of
+      the id of the most recently created request, so log lines and
+      to_string identify the right request. (Sanjay Santhanam)
 
     [ ENHANCEMENTS ]
     * GH #1870: A Serializer::Mutable mapping can name a serializer
